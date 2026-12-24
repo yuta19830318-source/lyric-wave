@@ -64,7 +64,7 @@ final class Recognizer: NSObject, ObservableObject, SHSessionDelegate {
 
     func session(_ session: SHSession, didFind match: SHMatch) {
         guard let item = match.mediaItems.first else { return }
-        let seconds = match.predictedCurrentMatchOffset
+        let seconds = item.predictedCurrentMatchOffset
         DispatchQueue.main.async {
             self.title = item.title ?? "(タイトルなし)"
             self.artist = item.artist ?? "(アーティストなし)"
