@@ -16,11 +16,20 @@ platform :ios do
       ) + 1,
       xcodeproj: "LyricWaveShazamTest.xcodeproj"
     )
-    setup_ci
+    create_keychain(
+      name: "ci_keychain",
+      password: "ci_password",
+      default_keychain: true,
+      unlock: true,
+      timeout: 3600,
+      lock_when_sleeps: false
+    )
     get_certificates(
       api_key: api_key,
       development: false,
-      team_id: ENV["TEAM_ID"]
+      team_id: ENV["TEAM_ID"],
+      keychain_path: File.expand_path("~/Library/Keychains/ci_keychain-db"),
+      keychain_password: "ci_password"
     )
     get_provisioning_profile(
       api_key: api_key,
