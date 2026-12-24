@@ -20,7 +20,3 @@ targets:
         INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
         INFOPLIST_KEY_NSMicrophoneUsageDescription: "再生中の曲をShazamKitで認識するためにマイクを使います"
         CODE_SIGN_STYLE: Automatic
-    entitlements:
-      path: LyricWaveShazamTest/LyricWaveShazamTest.entitlements
-      properties:
-        com.apple.developer.shazamkit: true
