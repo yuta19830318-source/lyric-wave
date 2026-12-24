@@ -18,15 +18,20 @@ platform :ios do
     )
     key_path = File.expand_path("AuthKey.p8", __dir__)
     File.write(key_path, ENV["ASC_KEY_P8"])
+    auth_args = "-allowProvisioningUpdates " \
+                "-authenticationKeyID #{ENV['ASC_KEY_ID']} " \
+                "-authenticationKeyIssuerID #{ENV['ASC_ISSUER_ID']} " \
+                "-authenticationKeyPath #{key_path}"
     build_app(
       project: "LyricWaveShazamTest.xcodeproj",
       scheme: "LyricWaveShazamTest",
       export_method: "app-store",
-      xcargs: "-allowProvisioningUpdates " \
-              "-authenticationKeyID #{ENV['ASC_KEY_ID']} " \
-              "-authenticationKeyIssuerID #{ENV['ASC_ISSUER_ID']} " \
-              "-authenticationKeyPath #{key_path} " \
-              "DEVELOPMENT_TEAM=#{ENV['TEAM_ID']}"
+      export_options: {
+        signingStyle: "automatic",
+        teamID: ENV["TEAM_ID"]
+      },
+      xcargs: "#{auth_args} DEVELOPMENT_TEAM=#{ENV['TEAM_ID']}",
+      export_xcargs: auth_args
     )
     upload_to_testflight(
       api_key: api_key,
