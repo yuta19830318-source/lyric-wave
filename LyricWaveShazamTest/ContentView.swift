@@ -372,34 +372,36 @@ struct AnimatedLyric: View {
     @State private var shown = false
     var body: some View {
         let chars = Array(text)
-        let mid = max(1, chars.count / 2)
-        let first = String(chars.prefix(mid))
-        let second = String(chars.dropFirst(mid))
         ZStack {
             if !previous.isEmpty && previous != text {
                 Text(previous)
-                    .font(.custom("HiraMinProN-W3", size: baseSize * 0.45))
-                    .foregroundStyle(.white.opacity(0.18))
-                    .offset(y: baseSize * 1.5)
+                    .font(.custom("HiraMinProN-W3", size: baseSize * 0.42))
+                    .foregroundStyle(.white.opacity(0.16))
+                    .offset(y: baseSize * 1.6)
                     .lineLimit(1).minimumScaleFactor(0.4)
             }
-            VStack(alignment: .leading, spacing: -baseSize * 0.08) {
-                Text(first)
-                    .offset(x: shown ? 0 : -30, y: shown ? 0 : 18)
-                    .opacity(shown ? 1 : 0)
-                if !second.isEmpty {
-                    Text(second)
-                        .offset(x: (shown ? baseSize * 0.9 : baseSize * 0.9 + 30), y: shown ? -baseSize * 0.12 : 6)
+            // キネティックタイポ：1文字ずつ大きさ・角度を変えて登場
+            HStack(alignment: .center, spacing: 0) {
+                ForEach(Array(chars.enumerated()), id: \.offset) { i, ch in
+                    let big = (i % 4 == 0)
+                    Text(String(ch))
+                        .font(.custom("HiraMinProN-W6", size: baseSize * (big ? 1.25 : 0.92)))
+                        .foregroundStyle(.white)
+                        .rotationEffect(.degrees(shown ? Double((i % 3) - 1) * 2 : 10))
+                        .offset(y: shown ? Double((i % 3) - 1) * baseSize * 0.06 : 26)
                         .opacity(shown ? 1 : 0)
+                        .animation(.spring(response: 0.45, dampingFraction: 0.75).delay(Double(i) * 0.05), value: shown)
                 }
             }
-            .font(.custom("HiraMinProN-W6", size: baseSize))
-            .foregroundStyle(.white)
             .shadow(color: .black.opacity(0.7), radius: 10, x: 0, y: 2)
-            .scaleEffect(shown ? 1.06 : 0.96)
-            .animation(.easeOut(duration: 0.9), value: shown)
             .lineLimit(1)
-            .minimumScaleFactor(0.35)
+            .minimumScaleFactor(0.3)
+            // 下線アクセント
+            Rectangle()
+                .fill(Color.white.opacity(0.85))
+                .frame(width: shown ? baseSize * 3.2 : 0, height: 2)
+                .offset(y: baseSize * 0.95)
+                .animation(.easeOut(duration: 0.7).delay(0.25), value: shown)
         }
         .id(text + String(index))
         .onAppear { shown = false; DispatchQueue.main.async { shown = true } }
