@@ -247,7 +247,7 @@ struct ContentView: View {
             ZStack {
                 LinearGradient(
                     colors: [
-                        Color(hue: r.hue, saturation: 0.55, brightness: 0.16),
+                        Color(hue: r.hue, saturation: 0.75, brightness: 0.38),
                         Color.black
                     ],
                     startPoint: .topLeading, endPoint: .bottomTrailing
@@ -369,12 +369,13 @@ struct GeometryLayer: View {
 }
 
 struct AnimatedLyric: View {
+    var tint: Color { Color(hue: Double((abs(index) * 47) % 360) / 360.0, saturation: 0.55, brightness: 1.0) }
     let previous: String
     let text: String
     let index: Int
     let baseSize: CGFloat
     @State private var shown = false
-    var style: Int { let isJP = text.unicodeScalars.contains { $0.value > 0x2FFF }; var v = ((index % 10) + 10) % 10; if v == 2 && !isJP { v = 0 }; return v }
+    var style: Int { let isJP = text.unicodeScalars.contains { $0.value > 0x2FFF }; var v = ((index % 10) + 10) % 10; if v == 2 { v = 0 }; return v }
     var body: some View {
         let chars = Array(text)
         ZStack {
