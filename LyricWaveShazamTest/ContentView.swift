@@ -374,6 +374,7 @@ struct AnimatedLyric: View {
     let index: Int
     let baseSize: CGFloat
     @State private var shown = false
+    var style: Int { ((index % 6) + 6) % 6 }
     var body: some View {
         let chars = Array(text)
         ZStack {
@@ -384,31 +385,96 @@ struct AnimatedLyric: View {
                     .offset(y: baseSize * 1.6)
                     .lineLimit(1).minimumScaleFactor(0.4)
             }
-            // キネティックタイポ：1文字ずつ大きさ・角度を変えて登場
-            HStack(alignment: .center, spacing: 0) {
-                ForEach(Array(chars.enumerated()), id: \.offset) { i, ch in
-                    let big = (i % 4 == 0)
-                    Text(String(ch))
-                        .font(.custom("HiraMinProN-W6", size: baseSize * (big ? 1.25 : 0.92)))
-                        .foregroundStyle(.white)
-                        .rotationEffect(.degrees(shown ? Double((i % 3) - 1) * 2 : 10))
-                        .offset(y: shown ? Double((i % 3) - 1) * baseSize * 0.06 : 26)
-                        .opacity(shown ? 1 : 0)
-                        .animation(.spring(response: 0.45, dampingFraction: 0.75).delay(Double(i) * 0.05), value: shown)
+            Group {
+                switch style {
+                case 0: kinetic(chars)
+                case 1: diagonal(chars)
+                case 2: vertical(chars)
+                case 3: hugeCenter
+                case 4: leftRise
+                default: spaced
                 }
             }
             .shadow(color: .black.opacity(0.7), radius: 10, x: 0, y: 2)
-            .lineLimit(1)
-            .minimumScaleFactor(0.3)
-            // 下線アクセント
-            Rectangle()
-                .fill(Color.white.opacity(0.85))
-                .frame(width: shown ? baseSize * 3.2 : 0, height: 2)
-                .offset(y: baseSize * 0.95)
-                .animation(.easeOut(duration: 0.7).delay(0.25), value: shown)
         }
         .id(text + String(index))
         .onAppear { shown = false; DispatchQueue.main.async { shown = true } }
+    }
+    func kinetic(_ chars: [Character]) -> some View {
+        HStack(spacing: 0) {
+            ForEach(Array(chars.enumerated()), id: \.offset) { i, ch in
+                Text(String(ch))
+                    .font(.custom("HiraMinProN-W6", size: baseSize * (i % 4 == 0 ? 1.25 : 0.92)))
+                    .foregroundStyle(.white)
+                    .rotationEffect(.degrees(shown ? Double((i % 3) - 1) * 2 : 10))
+                    .offset(y: shown ? Double((i % 3) - 1) * baseSize * 0.06 : 26)
+                    .opacity(shown ? 1 : 0)
+                    .animation(.spring(response: 0.45, dampingFraction: 0.75).delay(Double(i) * 0.05), value: shown)
+            }
+        }
+        .lineLimit(1).minimumScaleFactor(0.3)
+    }
+    func diagonal(_ chars: [Character]) -> some View {
+        let mid = max(1, chars.count / 2)
+        return VStack(alignment: .leading, spacing: -baseSize * 0.08) {
+            Text(String(chars.prefix(mid)))
+                .offset(x: shown ? 0 : -30, y: shown ? 0 : 18).opacity(shown ? 1 : 0)
+            if chars.count > mid {
+                Text(String(chars.dropFirst(mid)))
+                    .offset(x: shown ? baseSize * 0.9 : baseSize * 0.9 + 30, y: shown ? -baseSize * 0.12 : 6)
+                    .opacity(shown ? 1 : 0)
+            }
+        }
+        .font(.custom("HiraMinProN-W6", size: baseSize))
+        .foregroundStyle(.white)
+        .scaleEffect(shown ? 1.06 : 0.96)
+        .animation(.easeOut(duration: 0.9), value: shown)
+        .lineLimit(1).minimumScaleFactor(0.35)
+    }
+    func vertical(_ chars: [Character]) -> some View {
+        HStack(alignment: .top, spacing: baseSize * 0.3) {
+            VStack(spacing: 2) {
+                ForEach(Array(chars.enumerated()), id: \.offset) { i, ch in
+                    Text(String(ch))
+                        .opacity(shown ? 1 : 0)
+                        .offset(y: shown ? 0 : 14)
+                        .animation(.easeOut(duration: 0.45).delay(Double(i) * 0.045), value: shown)
+                }
+            }
+            Rectangle().fill(Color.white.opacity(0.8)).frame(width: 2, height: shown ? baseSize * 3 : 0)
+                .animation(.easeOut(duration: 0.8), value: shown)
+        }
+        .font(.custom("HiraMinProN-W6", size: baseSize * 0.8))
+        .foregroundStyle(.white)
+    }
+    var hugeCenter: some View {
+        Text(text)
+            .font(.custom("HiraMinProN-W6", size: baseSize * 1.45))
+            .foregroundStyle(.white)
+            .multilineTextAlignment(.center)
+            .scaleEffect(shown ? 1.05 : 0.9)
+            .opacity(shown ? 1 : 0)
+            .animation(.easeOut(duration: 1.0), value: shown)
+            .lineLimit(2).minimumScaleFactor(0.3)
+    }
+    var leftRise: some View {
+        Text(text)
+            .font(.custom("HiraMinProN-W6", size: baseSize))
+            .foregroundStyle(.white)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .offset(y: shown ? 0 : 40)
+            .opacity(shown ? 1 : 0)
+            .animation(.easeOut(duration: 0.8), value: shown)
+            .lineLimit(2).minimumScaleFactor(0.35)
+    }
+    var spaced: some View {
+        Text(text)
+            .font(.custom("HiraMinProN-W3", size: baseSize * 0.95))
+            .kerning(shown ? 8 : 0)
+            .foregroundStyle(.white)
+            .opacity(shown ? 1 : 0)
+            .animation(.easeOut(duration: 1.1), value: shown)
+            .lineLimit(2).minimumScaleFactor(0.3)
     }
 }
 
