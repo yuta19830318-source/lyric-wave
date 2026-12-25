@@ -1,6 +1,7 @@
 import SwiftUI
 import ShazamKit
 import AVFoundation
+import WebKit
 
 struct LyricLine: Identifiable {
     let id = UUID()
@@ -17,6 +18,8 @@ final class Recognizer: NSObject, ObservableObject, SHSessionDelegate {
     @Published var lines: [LyricLine] = []
     @Published var position: Double = 0
     @Published var calibration: Double = 1.0
+    @Published var youtubeID: String?
+    @Published var youtubeStart: Int = 0
 
     private let session = SHSession()
     private let engine = AVAudioEngine()
@@ -105,6 +108,8 @@ final class Recognizer: NSObject, ObservableObject, SHSessionDelegate {
                 self.position = offset
                 self.status = "歌詞取得中…"
                 self.fetchLyrics(title: newTitle, artist: newArtist)
+                self.youtubeID = nil
+                self.fetchYouTube(title: newTitle, artist: newArtist, offset: offset)
             } else {
                 // 同じ曲: 位置をなめらかに補正
                 let predicted = self.anchorOffset + Date().timeIntervalSince(self.anchorDate)
@@ -120,6 +125,30 @@ final class Recognizer: NSObject, ObservableObject, SHSessionDelegate {
     }
 
     func session(_ session: SHSession, didNotFindMatchFor signature: SHSignature, error: Error?) {}
+
+
+    private func fetchYouTube(title: String, artist: String, offset: Double) {
+        let q = "\(artist) \(title) official".addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ""
+        guard let url = URL(string: "https://www.youtube.com/results?search_query=\(q)") else { return }
+        var req = URLRequest(url: url)
+        req.setValue("Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15", forHTTPHeaderField: "User-Agent")
+        URLSession.shared.dataTask(with: req) { [weak self] data, _, _ in
+            guard let self, let data, let html = String(data: data, encoding: .utf8) else { return }
+            var found: String?
+            if let range = html.range(of: "\"videoId\":\"") {
+                let rest = html[range.upperBound...]
+                if let end = rest.firstIndex(of: "\"") {
+                    found = String(rest[..<end])
+                }
+            }
+            DispatchQueue.main.async {
+                if self.currentKey == "\(artist)|\(title)", let found {
+                    self.youtubeStart = max(0, Int(offset))
+                    self.youtubeID = found
+                }
+            }
+        }.resume()
+    }
 
     private func fetchLyrics(title: String, artist: String) {
         var comps = URLComponents(string: "https://lrclib.net/api/get")!
@@ -219,6 +248,13 @@ struct ContentView: View {
                 .ignoresSafeArea()
                 .animation(.easeInOut(duration: 1.2), value: r.hue)
 
+                if let vid = r.youtubeID {
+                    YouTubeBackground(videoID: vid, start: r.youtubeStart)
+                        .ignoresSafeArea()
+                        .allowsHitTesting(false)
+                    Color.black.opacity(0.55).ignoresSafeArea().allowsHitTesting(false)
+                }
+
                 VStack {
                     HStack {
                         Button(r.running ? "停止" : "認識開始") { r.toggle() }
@@ -236,17 +272,19 @@ struct ContentView: View {
 
                     Spacer()
 
-                    let style = ((r.currentIndex % 6) + 6) % 6
-                    let align: TextAlignment = style == 1 ? .leading : (style == 2 ? .trailing : .center)
-                    let frameAlign: Alignment = style == 1 ? .leading : (style == 2 ? .trailing : .center)
-                    let sizeMul: CGFloat = style == 3 ? 1.35 : (style == 4 ? 0.8 : 1.0)
+                    let style = ((r.currentIndex % 12) + 12) % 12
+                    let align: TextAlignment = (style == 1 || style == 7) ? .leading : ((style == 2 || style == 8) ? .trailing : .center)
+                    let frameAlign: Alignment = (style == 1 || style == 7) ? .leading : ((style == 2 || style == 8) ? .trailing : .center)
+                    let sizeMul: CGFloat = (style == 3 || style == 9) ? 1.4 : ((style == 4 || style == 10) ? 0.75 : 1.0)
                     Text(r.currentLine.isEmpty ? (r.title.isEmpty ? "LYRIC WAVE" : "") : r.currentLine)
                         .font(.system(size: fontSize * sizeMul, weight: .heavy, design: .rounded))
-                        .kerning(style == 5 ? 6 : 0)
+                        .kerning((style == 5 || style == 11) ? 8 : 0)
+                        .shadow(color: .black.opacity(0.8), radius: 12, x: 0, y: 2)
                         .foregroundStyle(.white)
                         .multilineTextAlignment(align)
                         .frame(maxWidth: .infinity, alignment: frameAlign)
-                        .rotationEffect(.degrees(style == 4 ? -2 : 0))
+                        .rotationEffect(.degrees(style == 4 ? -2 : (style == 10 ? 2 : 0)))
+                        .scaleEffect(style == 6 ? 1.08 : 1.0)
                         .minimumScaleFactor(0.35)
                         .lineLimit(4)
                         .padding(.horizontal, 28)
@@ -295,5 +333,32 @@ struct ContentView: View {
                 await MainActor.run { showControls = false }
             }
         }
+    }
+}
+
+struct YouTubeBackground: UIViewRepresentable {
+    let videoID: String
+    let start: Int
+    func makeUIView(context: Context) -> WKWebView {
+        let config = WKWebViewConfiguration()
+        config.allowsInlineMediaPlayback = true
+        config.mediaTypesRequiringUserActionForPlayback = []
+        let web = WKWebView(frame: .zero, configuration: config)
+        web.isOpaque = false
+        web.backgroundColor = .black
+        web.scrollView.isScrollEnabled = false
+        load(web)
+        return web
+    }
+    func updateUIView(_ web: WKWebView, context: Context) {
+        if web.url?.absoluteString.contains(videoID) != true { load(web) }
+    }
+    private func load(_ web: WKWebView) {
+        let html = """
+        <html><head><meta name=viewport content='width=device-width,initial-scale=1'>
+        <style>body{margin:0;background:#000;overflow:hidden}iframe{width:100vw;height:100vh;border:0;filter:blur(6px) brightness(0.7);transform:scale(1.15)}</style></head>
+        <body><iframe src='https://www.youtube.com/embed/\(videoID)?autoplay=1&mute=1&controls=0&playsinline=1&start=\(start)&rel=0' allow='autoplay; encrypted-media'></iframe></body></html>
+        """
+        web.loadHTMLString(html, baseURL: URL(string: "https://www.youtube.com"))
     }
 }
