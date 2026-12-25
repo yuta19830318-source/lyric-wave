@@ -30,9 +30,16 @@ final class Recognizer: NSObject, ObservableObject, SHSessionDelegate {
         session.delegate = self
     }
 
-    var currentLine: String {
+    var currentIndex: Int {
         let pos = position + calibration
-        return lines.last(where: { $0.time <= pos })?.text ?? ""
+        return lines.lastIndex(where: { $0.time <= pos }) ?? -1
+    }
+    var currentLine: String {
+        currentIndex >= 0 ? lines[currentIndex].text : ""
+    }
+    var hue: Double {
+        let seed = abs((title + artist).hashValue % 360)
+        return Double((seed + max(currentIndex, 0) * 18) % 360) / 360.0
     }
 
     func toggle() { running ? stop() : start() }
@@ -196,46 +203,68 @@ struct ContentView: View {
     @StateObject private var r = Recognizer()
 
     var body: some View {
-        ZStack {
-            Color.black.ignoresSafeArea()
-            VStack {
-                HStack {
-                    Button(r.running ? "停止" : "認識開始") { r.toggle() }
-                        .buttonStyle(.borderedProminent)
-                    Text(r.status).foregroundStyle(.gray).font(.footnote)
-                    Spacer()
-                    Button("-0.5") { r.calibration -= 0.5 }
-                    Text(String(format: "%+.1f", r.calibration)).foregroundStyle(.gray)
-                    Button("+0.5") { r.calibration += 0.5 }
-                }
-                .padding()
+        GeometryReader { geo in
+            let landscape = geo.size.width > geo.size.height
+            let fontSize = min(geo.size.width, geo.size.height) * (landscape ? 0.13 : 0.11)
+            ZStack {
+                LinearGradient(
+                    colors: [
+                        Color(hue: r.hue, saturation: 0.55, brightness: 0.16),
+                        Color.black
+                    ],
+                    startPoint: .topLeading, endPoint: .bottomTrailing
+                )
+                .ignoresSafeArea()
+                .animation(.easeInOut(duration: 1.2), value: r.hue)
 
-                Spacer()
-
-                Text(r.currentLine.isEmpty ? (r.title.isEmpty ? "LYRIC WAVE" : "♪") : r.currentLine)
-                    .font(.system(size: 44, weight: .bold))
-                    .foregroundStyle(.white)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 24)
-                    .animation(.easeInOut(duration: 0.3), value: r.currentLine)
-
-                Spacer()
-
-                HStack(alignment: .bottom, spacing: 12) {
-                    if let url = r.artworkURL {
-                        AsyncImage(url: url) { img in
-                            img.resizable().scaledToFill()
-                        } placeholder: { Color.gray }
-                        .frame(width: 56, height: 56)
-                        .clipShape(RoundedRectangle(cornerRadius: 6))
+                VStack {
+                    HStack {
+                        Button(r.running ? "停止" : "認識開始") { r.toggle() }
+                            .buttonStyle(.borderedProminent)
+                        Text(r.status).foregroundStyle(.gray).font(.footnote)
+                        Spacer()
+                        Button("-0.5") { r.calibration -= 0.5 }
+                        Text(String(format: "%+.1f", r.calibration)).foregroundStyle(.gray)
+                        Button("+0.5") { r.calibration += 0.5 }
                     }
-                    VStack(alignment: .leading) {
-                        Text(r.title).foregroundStyle(.white).font(.headline)
-                        Text(r.artist).foregroundStyle(.gray).font(.subheadline)
-                    }
+                    .padding(.horizontal)
+                    .padding(.top, 8)
+
                     Spacer()
+
+                    Text(r.currentLine.isEmpty ? (r.title.isEmpty ? "LYRIC WAVE" : "") : r.currentLine)
+                        .font(.system(size: fontSize, weight: .heavy, design: .rounded))
+                        .foregroundStyle(.white)
+                        .multilineTextAlignment(.center)
+                        .minimumScaleFactor(0.35)
+                        .lineLimit(4)
+                        .padding(.horizontal, 28)
+                        .id(r.currentLine + String(r.currentIndex))
+                        .transition(.asymmetric(
+                            insertion: .move(edge: .bottom).combined(with: .opacity),
+                            removal: .move(edge: .top).combined(with: .opacity)
+                        ))
+                        .animation(.spring(response: 0.55, dampingFraction: 0.85), value: r.currentIndex)
+
+                    Spacer()
+
+                    HStack(alignment: .bottom, spacing: 12) {
+                        if let url = r.artworkURL {
+                            AsyncImage(url: url) { img in
+                                img.resizable().scaledToFill()
+                            } placeholder: { Color.gray }
+                            .frame(width: 52, height: 52)
+                            .clipShape(RoundedRectangle(cornerRadius: 6))
+                        }
+                        VStack(alignment: .leading) {
+                            Text(r.title).foregroundStyle(.white).font(.headline)
+                            Text(r.artist).foregroundStyle(.gray).font(.subheadline)
+                        }
+                        Spacer()
+                    }
+                    .padding(.horizontal)
+                    .padding(.bottom, 10)
                 }
-                .padding()
             }
         }
     }
