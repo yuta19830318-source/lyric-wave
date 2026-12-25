@@ -201,6 +201,8 @@ final class Recognizer: NSObject, ObservableObject, SHSessionDelegate {
 
 struct ContentView: View {
     @StateObject private var r = Recognizer()
+    @State private var showControls = true
+    @State private var hideTask: Task<Void, Never>?
 
     var body: some View {
         GeometryReader { geo in
@@ -229,13 +231,22 @@ struct ContentView: View {
                     }
                     .padding(.horizontal)
                     .padding(.top, 8)
+                    .opacity(showControls ? 1 : 0)
+                    .animation(.easeInOut(duration: 0.4), value: showControls)
 
                     Spacer()
 
+                    let style = ((r.currentIndex % 6) + 6) % 6
+                    let align: TextAlignment = style == 1 ? .leading : (style == 2 ? .trailing : .center)
+                    let frameAlign: Alignment = style == 1 ? .leading : (style == 2 ? .trailing : .center)
+                    let sizeMul: CGFloat = style == 3 ? 1.35 : (style == 4 ? 0.8 : 1.0)
                     Text(r.currentLine.isEmpty ? (r.title.isEmpty ? "LYRIC WAVE" : "") : r.currentLine)
-                        .font(.system(size: fontSize, weight: .heavy, design: .rounded))
+                        .font(.system(size: fontSize * sizeMul, weight: .heavy, design: .rounded))
+                        .kerning(style == 5 ? 6 : 0)
                         .foregroundStyle(.white)
-                        .multilineTextAlignment(.center)
+                        .multilineTextAlignment(align)
+                        .frame(maxWidth: .infinity, alignment: frameAlign)
+                        .rotationEffect(.degrees(style == 4 ? -2 : 0))
                         .minimumScaleFactor(0.35)
                         .lineLimit(4)
                         .padding(.horizontal, 28)
@@ -265,6 +276,23 @@ struct ContentView: View {
                     .padding(.horizontal)
                     .padding(.bottom, 10)
                 }
+            }
+            .contentShape(Rectangle())
+            .onTapGesture {
+                showControls.toggle()
+                scheduleHide()
+            }
+            .onAppear { scheduleHide() }
+        }
+    }
+
+    private func scheduleHide() {
+        hideTask?.cancel()
+        guard showControls else { return }
+        hideTask = Task {
+            try? await Task.sleep(nanoseconds: 3_000_000_000)
+            if !Task.isCancelled {
+                await MainActor.run { showControls = false }
             }
         }
     }
