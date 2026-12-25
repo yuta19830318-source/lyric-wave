@@ -12,8 +12,9 @@ platform :ios do
       import json, os, struct, zlib
       base = "LyricWaveShazamTest/Assets.xcassets/AppIcon.appiconset"
       os.makedirs(base, exist_ok=True)
-      contents = {"images": [{"filename": "icon-1024.png", "idiom": "iphone", "scale": "1x", "size": "1024x1024"}], "info": {"author": "xcode", "version": 1}}
+      contents = {"images": [{"filename": "icon-1024.png", "idiom": "universal", "platform": "ios", "size": "1024x1024"}], "info": {"author": "xcode", "version": 1}}
       open(os.path.join(base, "Contents.json"), "w").write(json.dumps(contents))
+      open("LyricWaveShazamTest/Assets.xcassets/Contents.json", "w").write(json.dumps({"info": {"author": "xcode", "version": 1}}))
       w = h = 1024
       rows = []
       for y in range(h):
