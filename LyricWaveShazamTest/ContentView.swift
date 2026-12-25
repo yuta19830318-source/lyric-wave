@@ -251,11 +251,17 @@ struct ContentView: View {
                 .ignoresSafeArea()
                 .animation(.easeInOut(duration: 1.2), value: r.hue)
 
-                if let vid = r.youtubeID {
-                    YouTubeBackground(videoID: vid, start: r.youtubeStart)
-                        .ignoresSafeArea()
-                        .allowsHitTesting(false)
-                    Color.black.opacity(0.55).ignoresSafeArea().allowsHitTesting(false)
+                if let url = r.artworkURL {
+                    AsyncImage(url: url) { img in
+                        img.resizable().scaledToFill()
+                    } placeholder: { Color.clear }
+                    .frame(width: geo.size.width, height: geo.size.height)
+                    .clipped()
+                    .blur(radius: 70)
+                    .opacity(0.55)
+                    .ignoresSafeArea()
+                    .allowsHitTesting(false)
+                    Color.black.opacity(0.45).ignoresSafeArea().allowsHitTesting(false)
                 }
 
                 VStack {
@@ -275,28 +281,11 @@ struct ContentView: View {
 
                     Spacer()
 
-                    let style = ((r.currentIndex % 12) + 12) % 12
-                    let align: TextAlignment = (style == 1 || style == 7) ? .leading : ((style == 2 || style == 8) ? .trailing : .center)
-                    let frameAlign: Alignment = (style == 1 || style == 7) ? .leading : ((style == 2 || style == 8) ? .trailing : .center)
-                    let sizeMul: CGFloat = (style == 3 || style == 9) ? 1.4 : ((style == 4 || style == 10) ? 0.75 : 1.0)
-                    Text(r.currentLine.isEmpty ? (r.title.isEmpty ? "LYRIC WAVE" : "") : r.currentLine)
-                        .font(.system(size: fontSize * sizeMul, weight: .heavy, design: .rounded))
-                        .kerning((style == 5 || style == 11) ? 8 : 0)
-                        .shadow(color: .black.opacity(0.8), radius: 12, x: 0, y: 2)
-                        .foregroundStyle(.white)
-                        .multilineTextAlignment(align)
-                        .frame(maxWidth: .infinity, alignment: frameAlign)
-                        .rotationEffect(.degrees(style == 4 ? -2 : (style == 10 ? 2 : 0)))
-                        .scaleEffect(style == 6 ? 1.08 : 1.0)
-                        .minimumScaleFactor(0.35)
-                        .lineLimit(4)
+                    AnimatedLyric(text: r.currentLine.isEmpty ? (r.title.isEmpty ? "LYRIC WAVE" : "") : r.currentLine,
+                                  index: r.currentIndex,
+                                  baseSize: fontSize)
                         .padding(.horizontal, 28)
-                        .id(r.currentLine + String(r.currentIndex))
-                        .transition(.asymmetric(
-                            insertion: .move(edge: .bottom).combined(with: .opacity),
-                            removal: .move(edge: .top).combined(with: .opacity)
-                        ))
-                        .animation(.spring(response: 0.55, dampingFraction: 0.85), value: r.currentIndex)
+                        .frame(maxWidth: .infinity, maxHeight: geo.size.height * 0.55)
 
                     Spacer()
 
@@ -336,6 +325,61 @@ struct ContentView: View {
                 await MainActor.run { showControls = false }
             }
         }
+    }
+}
+
+
+struct AnimatedLyric: View {
+    let text: String
+    let index: Int
+    let baseSize: CGFloat
+    @State private var shown = false
+    var style: Int { ((index % 8) + 8) % 8 }
+    var body: some View {
+        let chars = Array(text)
+        let align: HorizontalAlignment = style == 1 ? .leading : (style == 2 ? .trailing : .center)
+        let sizeMul: CGFloat = style == 3 ? 1.35 : (style == 4 ? 0.8 : 1.0)
+        Group {
+            if style == 6 {
+                // 縦書き風
+                VStack(spacing: 2) {
+                    ForEach(Array(chars.enumerated()), id: \.offset) { i, ch in
+                        Text(String(ch))
+                            .opacity(shown ? 1 : 0)
+                            .offset(y: shown ? 0 : 14)
+                            .animation(.easeOut(duration: 0.45).delay(Double(i) * 0.045), value: shown)
+                    }
+                }
+            } else {
+                // 1文字ずつ浮かび上がる
+                FlowText(chars: chars, shown: shown, align: align)
+            }
+        }
+        .font(.system(size: baseSize * sizeMul, weight: .heavy, design: .rounded))
+        .kerning(style == 5 ? 6 : 1)
+        .foregroundStyle(.white)
+        .shadow(color: .black.opacity(0.85), radius: 14, x: 0, y: 2)
+        .rotationEffect(.degrees(style == 4 ? -2 : (style == 7 ? 1.5 : 0)))
+        .id(text + String(index))
+        .onAppear { shown = false; DispatchQueue.main.async { shown = true } }
+    }
+}
+
+struct FlowText: View {
+    let chars: [Character]
+    let shown: Bool
+    let align: HorizontalAlignment
+    var body: some View {
+        // 行全体を中央に置き、文字ごとに遅延フェード
+        Text(chars.enumerated().reduce(AttributedString("")) { acc, pair in
+            var a = acc
+            var part = AttributedString(String(pair.element))
+            part.foregroundColor = .white.opacity(shown ? 1 : 0)
+            a += part
+            return a
+        })
+        .multilineTextAlignment(align == .leading ? .leading : (align == .trailing ? .trailing : .center))
+        .animation(.easeOut(duration: 0.5), value: shown)
     }
 }
 
