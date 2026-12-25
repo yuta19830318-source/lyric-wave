@@ -281,7 +281,7 @@ struct ContentView: View {
 
                     Spacer()
 
-                    AnimatedLyric(text: r.currentLine.isEmpty ? (r.title.isEmpty ? "LYRIC WAVE" : "") : r.currentLine,
+                    AnimatedLyric(previous: r.previousLine, text: r.currentLine.isEmpty ? (r.title.isEmpty ? "LYRIC WAVE" : "") : r.currentLine,
                                   index: r.currentIndex,
                                   baseSize: fontSize)
                         .padding(.horizontal, 28)
@@ -330,36 +330,42 @@ struct ContentView: View {
 
 
 struct AnimatedLyric: View {
+    let previous: String
     let text: String
     let index: Int
     let baseSize: CGFloat
     @State private var shown = false
-    var style: Int { ((index % 8) + 8) % 8 }
     var body: some View {
         let chars = Array(text)
-        let align: HorizontalAlignment = style == 1 ? .leading : (style == 2 ? .trailing : .center)
-        let sizeMul: CGFloat = style == 3 ? 1.35 : (style == 4 ? 0.8 : 1.0)
-        Group {
-            if style == 6 {
-                // 縦書き風
-                VStack(spacing: 2) {
-                    ForEach(Array(chars.enumerated()), id: \.offset) { i, ch in
-                        Text(String(ch))
-                            .opacity(shown ? 1 : 0)
-                            .offset(y: shown ? 0 : 14)
-                            .animation(.easeOut(duration: 0.45).delay(Double(i) * 0.045), value: shown)
-                    }
-                }
-            } else {
-                // 1文字ずつ浮かび上がる
-                FlowText(chars: chars, shown: shown, align: align)
+        let mid = max(1, chars.count / 2)
+        let first = String(chars.prefix(mid))
+        let second = String(chars.dropFirst(mid))
+        ZStack {
+            if !previous.isEmpty && previous != text {
+                Text(previous)
+                    .font(.custom("HiraMinProN-W3", size: baseSize * 0.45))
+                    .foregroundStyle(.white.opacity(0.18))
+                    .offset(y: baseSize * 1.5)
+                    .lineLimit(1).minimumScaleFactor(0.4)
             }
+            VStack(alignment: .leading, spacing: -baseSize * 0.08) {
+                Text(first)
+                    .offset(x: shown ? 0 : -30, y: shown ? 0 : 18)
+                    .opacity(shown ? 1 : 0)
+                if !second.isEmpty {
+                    Text(second)
+                        .offset(x: (shown ? baseSize * 0.9 : baseSize * 0.9 + 30), y: shown ? -baseSize * 0.12 : 6)
+                        .opacity(shown ? 1 : 0)
+                }
+            }
+            .font(.custom("HiraMinProN-W6", size: baseSize))
+            .foregroundStyle(.white)
+            .shadow(color: .black.opacity(0.7), radius: 10, x: 0, y: 2)
+            .scaleEffect(shown ? 1.06 : 0.96)
+            .animation(.easeOut(duration: 0.9), value: shown)
+            .lineLimit(1)
+            .minimumScaleFactor(0.35)
         }
-        .font(.system(size: baseSize * sizeMul, weight: .heavy, design: .rounded))
-        .kerning(style == 5 ? 6 : 1)
-        .foregroundStyle(.white)
-        .shadow(color: .black.opacity(0.85), radius: 14, x: 0, y: 2)
-        .rotationEffect(.degrees(style == 4 ? -2 : (style == 7 ? 1.5 : 0)))
         .id(text + String(index))
         .onAppear { shown = false; DispatchQueue.main.async { shown = true } }
     }
