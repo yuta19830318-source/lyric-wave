@@ -37,6 +37,10 @@ final class Recognizer: NSObject, ObservableObject, SHSessionDelegate {
         let pos = position + calibration
         return lines.lastIndex(where: { $0.time <= pos }) ?? -1
     }
+    var previousLine: String {
+        let idx = currentIndex
+        return idx > 0 ? lines[idx - 1].text : ""
+    }
     var currentLine: String {
         currentIndex >= 0 ? lines[currentIndex].text : ""
     }
