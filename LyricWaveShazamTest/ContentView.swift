@@ -128,18 +128,21 @@ final class Recognizer: NSObject, ObservableObject, SHSessionDelegate {
 
 
     private func fetchYouTube(title: String, artist: String, offset: Double) {
-        let q = "\(artist) \(title) official".addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ""
-        guard let url = URL(string: "https://www.youtube.com/results?search_query=\(q)") else { return }
+        guard let url = URL(string: "https://www.youtube.com/youtubei/v1/search?key=AIzaSyAO_FJ2SlqU8Q4STEHLGCilw_Y9_11qcW8") else { return }
         var req = URLRequest(url: url)
-        req.setValue("Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15", forHTTPHeaderField: "User-Agent")
+        req.httpMethod = "POST"
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        let body: [String: Any] = [
+            "context": ["client": ["clientName": "WEB", "clientVersion": "2.20240101.00.00"]],
+            "query": "\(artist) \(title) official"
+        ]
+        req.httpBody = try? JSONSerialization.data(withJSONObject: body)
         URLSession.shared.dataTask(with: req) { [weak self] data, _, _ in
-            guard let self, let data, let html = String(data: data, encoding: .utf8) else { return }
+            guard let self, let data, let text = String(data: data, encoding: .utf8) else { return }
             var found: String?
-            if let range = html.range(of: "\"videoId\":\"") {
-                let rest = html[range.upperBound...]
-                if let end = rest.firstIndex(of: "\"") {
-                    found = String(rest[..<end])
-                }
+            if let range = text.range(of: "\"videoId\": \"") {
+                let rest = text[range.upperBound...]
+                if let end = rest.firstIndex(of: "\"") { found = String(rest[..<end]) }
             }
             DispatchQueue.main.async {
                 if self.currentKey == "\(artist)|\(title)", let found {
