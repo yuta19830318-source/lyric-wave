@@ -10,11 +10,11 @@ platform :ios do
     # the Xcode project so the asset catalog is included.
     sh("python3", "-c", <<~PY)
       import json, os, struct, zlib
-      base = "LyricWaveShazamTest/Assets.xcassets/AppIcon.appiconset"
+      base = "../LyricWaveShazamTest/Assets.xcassets/AppIcon.appiconset"
       os.makedirs(base, exist_ok=True)
       contents = {"images": [{"filename": "icon-1024.png", "idiom": "universal", "platform": "ios", "size": "1024x1024"}], "info": {"author": "xcode", "version": 1}}
       open(os.path.join(base, "Contents.json"), "w").write(json.dumps(contents))
-      open("LyricWaveShazamTest/Assets.xcassets/Contents.json", "w").write(json.dumps({"info": {"author": "xcode", "version": 1}}))
+      open("../LyricWaveShazamTest/Assets.xcassets/Contents.json", "w").write(json.dumps({"info": {"author": "xcode", "version": 1}}))
       w = h = 1024
       rows = []
       for y in range(h):
@@ -32,7 +32,7 @@ platform :ios do
       png += chunk(b"IEND", b"")
       open(os.path.join(base, "icon-1024.png"), "wb").write(png)
     PY
-    sh("xcodegen", "generate")
+    sh("cd .. && xcodegen generate")
     api_key = app_store_connect_api_key(
       key_id: ENV["ASC_KEY_ID"],
       issuer_id: ENV["ASC_ISSUER_ID"],
