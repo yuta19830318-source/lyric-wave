@@ -16,7 +16,7 @@ final class Recognizer: NSObject, ObservableObject, SHSessionDelegate {
     @Published var artworkURL: URL?
     @Published var lines: [LyricLine] = []
     @Published var position: Double = 0
-    @Published var calibration: Double = 0
+    @Published var calibration: Double = 1.0
 
     private let session = SHSession()
     private let engine = AVAudioEngine()
@@ -130,6 +130,41 @@ final class Recognizer: NSObject, ObservableObject, SHSessionDelegate {
                let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
                let synced = obj["syncedLyrics"] as? String {
                 parsed = Self.parseLRC(synced)
+            }
+            if parsed.isEmpty {
+                self.searchLyrics(title: title, artist: artist)
+                return
+            }
+            DispatchQueue.main.async {
+                if self.currentKey == "\(artist)|\(title)" {
+                    self.lines = parsed
+                    self.status = "再生中"
+                }
+            }
+        }.resume()
+    }
+
+
+    private func searchLyrics(title: String, artist: String) {
+        var comps = URLComponents(string: "https://lrclib.net/api/search")!
+        comps.queryItems = [
+            URLQueryItem(name: "track_name", value: title),
+            URLQueryItem(name: "artist_name", value: artist)
+        ]
+        guard let url = comps.url else { return }
+        var req = URLRequest(url: url)
+        req.setValue("LYRIC WAVE (personal DJ app)", forHTTPHeaderField: "User-Agent")
+        URLSession.shared.dataTask(with: req) { [weak self] data, _, _ in
+            guard let self else { return }
+            var parsed: [LyricLine] = []
+            if let data,
+               let arr = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]] {
+                for obj in arr {
+                    if let synced = obj["syncedLyrics"] as? String, !synced.isEmpty {
+                        parsed = Self.parseLRC(synced)
+                        if !parsed.isEmpty { break }
+                    }
+                }
             }
             DispatchQueue.main.async {
                 if self.currentKey == "\(artist)|\(title)" {
