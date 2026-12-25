@@ -2,34 +2,46 @@ import SwiftUI
 import ShazamKit
 import AVFoundation
 
+struct LyricLine: Identifiable {
+    let id = UUID()
+    let time: Double
+    let text: String
+}
+
 final class Recognizer: NSObject, ObservableObject, SHSessionDelegate {
+    @Published var running = false
     @Published var status = "停止中"
-    @Published var title = "-"
-    @Published var artist = "-"
-    @Published var offset = "-"
-    @Published var log: [String] = []
+    @Published var title = ""
+    @Published var artist = ""
+    @Published var artworkURL: URL?
+    @Published var lines: [LyricLine] = []
+    @Published var position: Double = 0
+    @Published var calibration: Double = 0
 
     private let session = SHSession()
     private let engine = AVAudioEngine()
-    private var running = false
+    private var anchorOffset: Double = 0
+    private var anchorDate = Date()
+    private var timer: Timer?
+    private var currentKey = ""
 
     override init() {
         super.init()
         session.delegate = self
     }
 
-    func toggle() {
-        running ? stop() : start()
+    var currentLine: String {
+        let pos = position + calibration
+        return lines.last(where: { $0.time <= pos })?.text ?? ""
     }
+
+    func toggle() { running ? stop() : start() }
 
     private func start() {
         AVAudioApplication.requestRecordPermission { [weak self] granted in
             DispatchQueue.main.async {
                 guard let self else { return }
-                guard granted else {
-                    self.status = "マイク許可が必要です"
-                    return
-                }
+                guard granted else { self.status = "マイク許可が必要です"; return }
                 self.begin()
             }
         }
@@ -37,10 +49,9 @@ final class Recognizer: NSObject, ObservableObject, SHSessionDelegate {
 
     private func begin() {
         do {
-            let audioSession = AVAudioSession.sharedInstance()
-            try audioSession.setCategory(.record, mode: .measurement)
-            try audioSession.setActive(true)
-
+            let s = AVAudioSession.sharedInstance()
+            try s.setCategory(.record, mode: .measurement)
+            try s.setActive(true)
             let input = engine.inputNode
             let format = input.outputFormat(forBus: 0)
             input.installTap(onBus: 0, bufferSize: 4096, format: format) { [weak self] buffer, time in
@@ -49,7 +60,12 @@ final class Recognizer: NSObject, ObservableObject, SHSessionDelegate {
             engine.prepare()
             try engine.start()
             running = true
-            status = "認識中… スピーカーで曲を流してください"
+            status = "認識中…"
+            UIApplication.shared.isIdleTimerDisabled = true
+            timer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in
+                guard let self, !self.title.isEmpty else { return }
+                self.position = self.anchorOffset + Date().timeIntervalSince(self.anchorDate)
+            }
         } catch {
             status = "開始失敗: \(error.localizedDescription)"
         }
@@ -58,68 +74,134 @@ final class Recognizer: NSObject, ObservableObject, SHSessionDelegate {
     private func stop() {
         engine.inputNode.removeTap(onBus: 0)
         engine.stop()
+        timer?.invalidate()
         running = false
         status = "停止中"
+        UIApplication.shared.isIdleTimerDisabled = false
     }
 
     func session(_ session: SHSession, didFind match: SHMatch) {
         guard let item = match.mediaItems.first else { return }
-        let seconds = item.predictedCurrentMatchOffset
+        let offset = item.predictedCurrentMatchOffset
+        let newTitle = item.title ?? ""
+        let newArtist = item.artist ?? ""
         DispatchQueue.main.async {
-            self.title = item.title ?? "(タイトルなし)"
-            self.artist = item.artist ?? "(アーティストなし)"
-            self.offset = String(format: "%.2f 秒", seconds)
-            let line = "\(self.artist) / \(self.title) / offset \(self.offset)"
-            if self.log.first != line {
-                self.log.insert(line, at: 0)
+            let key = "\(newArtist)|\(newTitle)"
+            if key != self.currentKey {
+                self.currentKey = key
+                self.title = newTitle
+                self.artist = newArtist
+                self.artworkURL = item.artworkURL
+                self.lines = []
+                self.anchorOffset = offset
+                self.anchorDate = Date()
+                self.position = offset
+                self.status = "歌詞取得中…"
+                self.fetchLyrics(title: newTitle, artist: newArtist)
+            } else {
+                // 同じ曲: 位置をなめらかに補正
+                let predicted = self.anchorOffset + Date().timeIntervalSince(self.anchorDate)
+                let diff = offset - predicted
+                if abs(diff) > 2 {
+                    self.anchorOffset = offset
+                } else {
+                    self.anchorOffset = predicted + diff * 0.5
+                }
+                self.anchorDate = Date()
             }
-            self.status = "認識しました"
         }
     }
 
-    func session(_ session: SHSession, didNotFindMatchFor signature: SHSignature, error: Error?) {
-        DispatchQueue.main.async {
-            if let error {
-                self.status = "エラー: \(error.localizedDescription)"
+    func session(_ session: SHSession, didNotFindMatchFor signature: SHSignature, error: Error?) {}
+
+    private func fetchLyrics(title: String, artist: String) {
+        var comps = URLComponents(string: "https://lrclib.net/api/get")!
+        comps.queryItems = [
+            URLQueryItem(name: "track_name", value: title),
+            URLQueryItem(name: "artist_name", value: artist)
+        ]
+        guard let url = comps.url else { return }
+        var req = URLRequest(url: url)
+        req.setValue("LYRIC WAVE (personal DJ app)", forHTTPHeaderField: "User-Agent")
+        URLSession.shared.dataTask(with: req) { [weak self] data, _, _ in
+            guard let self else { return }
+            var parsed: [LyricLine] = []
+            if let data,
+               let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+               let synced = obj["syncedLyrics"] as? String {
+                parsed = Self.parseLRC(synced)
+            }
+            DispatchQueue.main.async {
+                if self.currentKey == "\(artist)|\(title)" {
+                    self.lines = parsed
+                    self.status = parsed.isEmpty ? "歌詞が見つかりません" : "再生中"
+                }
+            }
+        }.resume()
+    }
+
+    static func parseLRC(_ text: String) -> [LyricLine] {
+        var result: [LyricLine] = []
+        for raw in text.split(separator: "\n") {
+            let line = String(raw)
+            guard line.hasPrefix("["), let close = line.firstIndex(of: "]") else { continue }
+            let stamp = String(line[line.index(after: line.startIndex)..<close])
+            let parts = stamp.split(separator: ":")
+            guard parts.count == 2, let m = Double(parts[0]), let s = Double(parts[1]) else { continue }
+            let body = String(line[line.index(after: close)...]).trimmingCharacters(in: .whitespaces)
+            if !body.isEmpty {
+                result.append(LyricLine(time: m * 60 + s, text: body))
             }
         }
+        return result.sorted { $0.time < $1.time }
     }
 }
 
 struct ContentView: View {
-    @StateObject private var recognizer = Recognizer()
+    @StateObject private var r = Recognizer()
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            Text("LYRIC WAVE Shazamテスト")
-                .font(.title2.bold())
+        ZStack {
+            Color.black.ignoresSafeArea()
+            VStack {
+                HStack {
+                    Button(r.running ? "停止" : "認識開始") { r.toggle() }
+                        .buttonStyle(.borderedProminent)
+                    Text(r.status).foregroundStyle(.gray).font(.footnote)
+                    Spacer()
+                    Button("-0.5") { r.calibration -= 0.5 }
+                    Text(String(format: "%+.1f", r.calibration)).foregroundStyle(.gray)
+                    Button("+0.5") { r.calibration += 0.5 }
+                }
+                .padding()
 
-            Button(recognizer.status.hasPrefix("認識中") ? "停止" : "認識開始") {
-                recognizer.toggle()
-            }
-            .buttonStyle(.borderedProminent)
+                Spacer()
 
-            Text(recognizer.status)
-                .foregroundStyle(.secondary)
+                Text(r.currentLine.isEmpty ? (r.title.isEmpty ? "LYRIC WAVE" : "♪") : r.currentLine)
+                    .font(.system(size: 44, weight: .bold))
+                    .foregroundStyle(.white)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 24)
+                    .animation(.easeInOut(duration: 0.3), value: r.currentLine)
 
-            Group {
-                Text("曲名: \(recognizer.title)")
-                Text("アーティスト: \(recognizer.artist)")
-                Text("曲内位置(offset): \(recognizer.offset)")
-            }
-            .font(.headline)
+                Spacer()
 
-            Divider()
-            Text("テスト対象: 粉雪 / 白い恋人達 / 雪國")
-                .font(.subheadline)
-            Text("別スピーカーで流して、3曲とも拾えるかとoffsetが出るか確認してください。")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-
-            List(recognizer.log, id: \.self) { line in
-                Text(line).font(.footnote)
+                HStack(alignment: .bottom, spacing: 12) {
+                    if let url = r.artworkURL {
+                        AsyncImage(url: url) { img in
+                            img.resizable().scaledToFill()
+                        } placeholder: { Color.gray }
+                        .frame(width: 56, height: 56)
+                        .clipShape(RoundedRectangle(cornerRadius: 6))
+                    }
+                    VStack(alignment: .leading) {
+                        Text(r.title).foregroundStyle(.white).font(.headline)
+                        Text(r.artist).foregroundStyle(.gray).font(.subheadline)
+                    }
+                    Spacer()
+                }
+                .padding()
             }
         }
-        .padding()
     }
 }
