@@ -374,17 +374,10 @@ struct AnimatedLyric: View {
     let index: Int
     let baseSize: CGFloat
     @State private var shown = false
-    var style: Int { ((index % 6) + 6) % 6 }
+    var style: Int { let isJP = text.unicodeScalars.contains { $0.value > 0x2FFF }; var v = ((index % 10) + 10) % 10; if v == 2 && !isJP { v = 0 }; return v }
     var body: some View {
         let chars = Array(text)
         ZStack {
-            if !previous.isEmpty && previous != text {
-                Text(previous)
-                    .font(.custom("HiraMinProN-W3", size: baseSize * 0.42))
-                    .foregroundStyle(.white.opacity(0.16))
-                    .offset(y: baseSize * 1.6)
-                    .lineLimit(1).minimumScaleFactor(0.4)
-            }
             Group {
                 switch style {
                 case 0: kinetic(chars)
@@ -392,7 +385,11 @@ struct AnimatedLyric: View {
                 case 2: vertical(chars)
                 case 3: hugeCenter
                 case 4: leftRise
-                default: spaced
+                case 5: spaced
+                case 6: rightRise
+                case 7: outline
+                case 8: zoomBlur
+                default: bottomBig
                 }
             }
             .shadow(color: .black.opacity(0.7), radius: 10, x: 0, y: 2)
@@ -444,7 +441,7 @@ struct AnimatedLyric: View {
             Rectangle().fill(Color.white.opacity(0.8)).frame(width: 2, height: shown ? baseSize * 3 : 0)
                 .animation(.easeOut(duration: 0.8), value: shown)
         }
-        .font(.custom("HiraMinProN-W6", size: baseSize * 0.8))
+        .font(.custom("HiraMinProN-W6", size: min(baseSize * 0.62, 560 / CGFloat(max(chars.count,1)))))
         .foregroundStyle(.white)
     }
     var hugeCenter: some View {
@@ -476,7 +473,53 @@ struct AnimatedLyric: View {
             .animation(.easeOut(duration: 1.1), value: shown)
             .lineLimit(2).minimumScaleFactor(0.3)
     }
+
+    var rightRise: some View {
+        Text(text)
+            .font(.custom("HiraMinProN-W6", size: baseSize))
+            .foregroundStyle(.white)
+            .frame(maxWidth: .infinity, alignment: .trailing)
+            .multilineTextAlignment(.trailing)
+            .offset(y: shown ? 0 : -40)
+            .opacity(shown ? 1 : 0)
+            .animation(.easeOut(duration: 0.8), value: shown)
+            .lineLimit(2).minimumScaleFactor(0.35)
+    }
+    var outline: some View {
+        ZStack {
+            Text(text).font(.custom("HiraMinProN-W6", size: baseSize * 1.2))
+                .foregroundStyle(.clear)
+                .overlay(Text(text).font(.custom("HiraMinProN-W6", size: baseSize * 1.2)).foregroundStyle(.white.opacity(0.25)).offset(x: 3, y: 3))
+            Text(text).font(.custom("HiraMinProN-W6", size: baseSize * 1.2)).foregroundStyle(.white)
+        }
+        .multilineTextAlignment(.center)
+        .opacity(shown ? 1 : 0)
+        .animation(.easeIn(duration: 0.6), value: shown)
+        .lineLimit(2).minimumScaleFactor(0.3)
+    }
+    var zoomBlur: some View {
+        Text(text)
+            .font(.custom("HiraMinProN-W6", size: baseSize * 1.15))
+            .foregroundStyle(.white)
+            .multilineTextAlignment(.center)
+            .blur(radius: shown ? 0 : 18)
+            .scaleEffect(shown ? 1 : 1.25)
+            .opacity(shown ? 1 : 0)
+            .animation(.easeOut(duration: 0.9), value: shown)
+            .lineLimit(2).minimumScaleFactor(0.3)
+    }
+    var bottomBig: some View {
+        Text(text)
+            .font(.system(size: baseSize * 1.1, weight: .heavy, design: .rounded))
+            .foregroundStyle(.white)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .offset(y: shown ? baseSize * 0.8 : baseSize * 1.6)
+            .opacity(shown ? 1 : 0)
+            .animation(.spring(response: 0.6, dampingFraction: 0.8), value: shown)
+            .lineLimit(2).minimumScaleFactor(0.3)
+    }
 }
+
 
 struct FlowText: View {
     let chars: [Character]
