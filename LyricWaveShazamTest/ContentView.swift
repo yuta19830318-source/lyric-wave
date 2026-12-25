@@ -342,6 +342,8 @@ struct ContentView: View {
 struct YouTubeBackground: UIViewRepresentable {
     let videoID: String
     let start: Int
+    func makeCoordinator() -> Coordinator { Coordinator() }
+    final class Coordinator { var lastID: String? }
     func makeUIView(context: Context) -> WKWebView {
         let config = WKWebViewConfiguration()
         config.allowsInlineMediaPlayback = true
@@ -350,16 +352,19 @@ struct YouTubeBackground: UIViewRepresentable {
         web.isOpaque = false
         web.backgroundColor = .black
         web.scrollView.isScrollEnabled = false
+        context.coordinator.lastID = videoID
         load(web)
         return web
     }
     func updateUIView(_ web: WKWebView, context: Context) {
-        if web.url?.absoluteString.contains(videoID) != true { load(web) }
+        if context.coordinator.lastID != videoID { context.coordinator.lastID = videoID; load(web) }
     }
     private func load(_ web: WKWebView) {
-        let urlString = "https://www.youtube-nocookie.com/embed/\(videoID)?autoplay=1&mute=1&controls=0&playsinline=1&start=\(start)&rel=0&modestbranding=1"
-        if let url = URL(string: urlString) {
-            web.load(URLRequest(url: url))
-        }
+        let html = """
+        <html><head><meta name=viewport content='width=device-width,initial-scale=1'>
+        <style>body{margin:0;background:#000;overflow:hidden}iframe{width:100vw;height:100vh;border:0;filter:blur(6px) brightness(0.7);transform:scale(1.15)}</style></head>
+        <body><iframe src='https://www.youtube.com/embed/\(videoID)?autoplay=1&mute=1&controls=0&playsinline=1&start=\(start)&rel=0&origin=https://www.youtube.com' allow='autoplay; encrypted-media' referrerpolicy='strict-origin-when-cross-origin'></iframe></body></html>
+        """
+        web.loadHTMLString(html, baseURL: URL(string: "https://www.youtube.com"))
     }
 }
