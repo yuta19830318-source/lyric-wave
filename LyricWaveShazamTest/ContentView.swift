@@ -298,12 +298,12 @@ struct ContentView: View {
                             AsyncImage(url: url) { img in
                                 img.resizable().scaledToFill()
                             } placeholder: { Color.gray }
-                            .frame(width: 52, height: 52)
+                            .frame(width: 110, height: 110)
                             .clipShape(RoundedRectangle(cornerRadius: 6))
                         }
                         VStack(alignment: .leading) {
-                            Text(r.title).foregroundStyle(.white).font(.headline)
-                            Text(r.artist).foregroundStyle(.gray).font(.subheadline)
+                            Text(r.title).foregroundStyle(.white).font(.system(size: 30, weight: .bold)).lineLimit(1).minimumScaleFactor(0.6)
+                            Text(r.artist).foregroundStyle(.white.opacity(0.75)).font(.system(size: 22)).lineLimit(1).minimumScaleFactor(0.6)
                         }
                         Spacer()
                     }
