@@ -329,6 +329,41 @@ struct ContentView: View {
 }
 
 
+
+struct GeometryLayer: View {
+    let seed: Int
+    @State private var rotate = false
+    var body: some View {
+        GeometryReader { geo in
+            ZStack {
+                ForEach(0..<4, id: \.self) { i in
+                    Circle()
+                        .stroke(Color.white.opacity(0.14), lineWidth: 1)
+                        .frame(width: geo.size.width * (0.35 + Double(i) * 0.22))
+                        .offset(x: geo.size.width * 0.18, y: -geo.size.height * 0.08)
+                }
+                ForEach(0..<24, id: \.self) { i in
+                    Rectangle()
+                        .fill(Color.white.opacity(0.10))
+                        .frame(width: 1, height: geo.size.height * 0.42)
+                        .offset(y: -geo.size.height * 0.21)
+                        .rotationEffect(.degrees(Double(i) * 15))
+                        .offset(x: geo.size.width * 0.18, y: -geo.size.height * 0.08)
+                }
+                RoundedRectangle(cornerRadius: 2)
+                    .stroke(Color.white.opacity(0.12), lineWidth: 1)
+                    .frame(width: geo.size.width * 0.5, height: geo.size.width * 0.5)
+                    .rotationEffect(.degrees(rotate ? 18 : -8))
+                    .offset(x: -geo.size.width * 0.22, y: geo.size.height * 0.1)
+            }
+            .frame(width: geo.size.width, height: geo.size.height)
+            .rotationEffect(.degrees(rotate ? 6 : -6))
+            .animation(.easeInOut(duration: 9).repeatForever(autoreverses: true), value: rotate)
+            .onAppear { rotate = true }
+        }
+    }
+}
+
 struct AnimatedLyric: View {
     let previous: String
     let text: String
