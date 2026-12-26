@@ -17,7 +17,9 @@ final class Recognizer: NSObject, ObservableObject, SHSessionDelegate {
     @Published var artworkURL: URL?
     @Published var lines: [LyricLine] = []
     @Published var position: Double = 0
-    @Published var calibration: Double = 1.0
+    @Published var calibration: Double = 1.0 {
+        didSet { if !currentKey.isEmpty { UserDefaults.standard.set(calibration, forKey: "calib:" + currentKey) } }
+    }
     @Published var youtubeID: String?
     @Published var youtubeStart: Int = 0
 
