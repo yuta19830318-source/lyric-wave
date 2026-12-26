@@ -105,7 +105,7 @@ final class Recognizer: NSObject, ObservableObject, SHSessionDelegate {
             let key = "\(newArtist)|\(newTitle)"
             if key != self.currentKey {
                 self.currentKey = key
-                calibration = UserDefaults.standard.object(forKey: "calib:" + key) as? Double ?? 1.0
+                self.calibration = UserDefaults.standard.object(forKey: "calib:" + key) as? Double ?? 1.0
                 self.title = newTitle
                 self.artist = newArtist
                 self.artworkURL = item.artworkURL
