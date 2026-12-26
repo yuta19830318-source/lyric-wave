@@ -158,42 +158,30 @@ final class Recognizer: NSObject, ObservableObject, SHSessionDelegate {
     }
 
     private func fetchLyrics(title: String, artist: String) {
-        var comps = URLComponents(string: "https://lrclib.net/api/get")!
-        comps.queryItems = [
-            URLQueryItem(name: "track_name", value: title),
-            URLQueryItem(name: "artist_name", value: artist)
+        // 表記ゆれ対策：括弧・feat・Remaster等を落とした候補も試す
+        func clean(_ t: String) -> String {
+            var v = t
+            for p in ["\\s*\\([^)]*\\)", "\\s*\\[[^]]*\\]", "\\s*-\\s*.*[Rr]emaster.*", "\\s*feat\\..*", "\\s*\\(feat[^)]*\\)"] {
+                v = v.replacingOccurrences(of: p, with: "", options: .regularExpression)
+            }
+            return v.trimmingCharacters(in: .whitespaces)
+        }
+        let queries = [
+            (title, artist),
+            (clean(title), artist),
+            (clean(title), clean(artist)),
+            (clean(title), ""),
+            (title, "")
         ]
-        guard let url = comps.url else { return }
-        var req = URLRequest(url: url)
-        req.setValue("LYRIC WAVE (personal DJ app)", forHTTPHeaderField: "User-Agent")
-        URLSession.shared.dataTask(with: req) { [weak self] data, _, _ in
-            guard let self else { return }
-            var parsed: [LyricLine] = []
-            if let data,
-               let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-               let synced = obj["syncedLyrics"] as? String {
-                parsed = Self.parseLRC(synced)
-            }
-            if parsed.isEmpty {
-                self.searchLyrics(title: title, artist: artist)
-                return
-            }
-            DispatchQueue.main.async {
-                if self.currentKey == "\(artist)|\(title)" {
-                    self.lines = parsed
-                    self.status = "再生中"
-                }
-            }
-        }.resume()
+        tryLyrics(queries: queries, index: 0, title: title, artist: artist)
     }
 
-
-    private func searchLyrics(title: String, artist: String) {
+    private func tryLyrics(queries: [(String, String)], index: Int, title: String, artist: String) {
+        guard index < queries.count else { return }
+        let (t, a) = queries[index]
         var comps = URLComponents(string: "https://lrclib.net/api/search")!
-        comps.queryItems = [
-            URLQueryItem(name: "track_name", value: title),
-            URLQueryItem(name: "artist_name", value: artist)
-        ]
+        comps.queryItems = [URLQueryItem(name: "track_name", value: t)]
+        if !a.isEmpty { comps.queryItems?.append(URLQueryItem(name: "artist_name", value: a)) }
         guard let url = comps.url else { return }
         var req = URLRequest(url: url)
         req.setValue("LYRIC WAVE (personal DJ app)", forHTTPHeaderField: "User-Agent")
@@ -209,10 +197,14 @@ final class Recognizer: NSObject, ObservableObject, SHSessionDelegate {
                     }
                 }
             }
+            if parsed.isEmpty {
+                self.tryLyrics(queries: queries, index: index + 1, title: title, artist: artist)
+                return
+            }
             DispatchQueue.main.async {
                 if self.currentKey == "\(artist)|\(title)" {
                     self.lines = parsed
-                    self.status = parsed.isEmpty ? "歌詞が見つかりません" : "再生中"
+                    self.status = "再生中"
                 }
             }
         }.resume()
