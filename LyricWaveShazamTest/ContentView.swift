@@ -190,7 +190,24 @@ final class Recognizer: NSObject, ObservableObject, SHSessionDelegate {
             var parsed: [LyricLine] = []
             if let data,
                let arr = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]] {
-                for obj in arr {
+                // アーティスト名が一致するものを優先し、同名異曲を避ける
+                let sorted = arr.sorted { x, y in
+                    func score(_ o: [String: Any]) -> Int {
+                        let an = (o["artistName"] as? String ?? "").lowercased()
+                        let tn = (o["trackName"] as? String ?? "").lowercased()
+                        var sc = 0
+                        if !artist.isEmpty && an.contains(artist.lowercased()) { sc += 10 }
+                        if !artist.isEmpty && artist.lowercased().contains(an) && !an.isEmpty { sc += 8 }
+                        if tn == title.lowercased() { sc += 5 }
+                        return sc
+                    }
+                    return score(x) > score(y)
+                }
+                for obj in sorted {
+                    let an = (obj["artistName"] as? String ?? "").lowercased()
+                    if !artist.isEmpty && !an.isEmpty && !an.contains(artist.lowercased()) && !artist.lowercased().contains(an) {
+                        continue
+                    }
                     if let synced = obj["syncedLyrics"] as? String, !synced.isEmpty {
                         parsed = Self.parseLRC(synced)
                         if !parsed.isEmpty { break }
