@@ -17,7 +17,7 @@ final class Recognizer: NSObject, ObservableObject, SHSessionDelegate {
     @Published var artworkURL: URL?
     @Published var lines: [LyricLine] = []
     @Published var position: Double = 0
-    @Published var calibration: Double = 1.0 {
+    @Published var calibration: Double = 0.5 {
         didSet { if !currentKey.isEmpty { UserDefaults.standard.set(calibration, forKey: "calib:" + currentKey) } }
     }
     @Published var youtubeID: String?
@@ -105,7 +105,7 @@ final class Recognizer: NSObject, ObservableObject, SHSessionDelegate {
             let key = "\(newArtist)|\(newTitle)"
             if key != self.currentKey {
                 self.currentKey = key
-                self.calibration = UserDefaults.standard.object(forKey: "calib:" + key) as? Double ?? 1.0
+                self.calibration = UserDefaults.standard.object(forKey: "calib:" + key) as? Double ?? 0.5
                 self.title = newTitle
                 self.artist = newArtist
                 self.artworkURL = item.artworkURL
