@@ -297,11 +297,27 @@ struct ContentView: View {
 
                     Spacer()
 
+                    if !r.title.isEmpty && r.currentLine.isEmpty {
+                        VStack(spacing: 16) {
+                            if let url = r.artworkURL {
+                                AsyncImage(url: url) { img in img.resizable().scaledToFill() } placeholder: { Color.gray }
+                                .frame(width: min(geo.size.height * 0.45, 340), height: min(geo.size.height * 0.45, 340))
+                                .clipShape(RoundedRectangle(cornerRadius: 12))
+                                .shadow(radius: 20)
+                            }
+                            Text(r.title).foregroundStyle(.white).font(.system(size: 44, weight: .bold)).lineLimit(2).multilineTextAlignment(.center).minimumScaleFactor(0.5)
+                            Text(r.artist).foregroundStyle(.white.opacity(0.8)).font(.system(size: 28)).lineLimit(1).minimumScaleFactor(0.5)
+                        }
+                        .padding(.horizontal, 28)
+                        .frame(maxWidth: .infinity, maxHeight: geo.size.height * 0.72)
+                        .transition(.opacity)
+                    } else {
                     AnimatedLyric(previous: r.previousLine, text: r.currentLine.isEmpty ? (r.title.isEmpty ? "LYRIC WAVE" : "") : r.currentLine,
                                   index: r.currentIndex,
                                   baseSize: fontSize)
                         .padding(.horizontal, 28)
                         .frame(maxWidth: .infinity, maxHeight: geo.size.height * 0.55)
+                    }
 
                     Spacer()
 
@@ -321,6 +337,7 @@ struct ContentView: View {
                     }
                     .padding(.horizontal)
                     .padding(.bottom, 10)
+                    .opacity(!r.title.isEmpty && r.currentLine.isEmpty ? 0 : 1)
                 }
             }
             .contentShape(Rectangle())
