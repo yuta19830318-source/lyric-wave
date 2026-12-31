@@ -301,15 +301,15 @@ struct ContentView: View {
                         VStack(spacing: 16) {
                             if let url = r.artworkURL {
                                 AsyncImage(url: url) { img in img.resizable().scaledToFill() } placeholder: { Color.gray }
-                                .frame(width: min(geo.size.height * 0.45, 340), height: min(geo.size.height * 0.45, 340))
+                                .frame(width: min(geo.size.height * 0.58, geo.size.width * 0.55), height: min(geo.size.height * 0.58, geo.size.width * 0.55))
                                 .clipShape(RoundedRectangle(cornerRadius: 12))
                                 .shadow(radius: 20)
                             }
-                            Text(r.title).foregroundStyle(.white).font(.system(size: 44, weight: .bold)).lineLimit(2).multilineTextAlignment(.center).minimumScaleFactor(0.5)
-                            Text(r.artist).foregroundStyle(.white.opacity(0.8)).font(.system(size: 28)).lineLimit(1).minimumScaleFactor(0.5)
+                            Text(r.title).foregroundStyle(.white).font(.system(size: 60, weight: .bold)).lineLimit(2).multilineTextAlignment(.center).minimumScaleFactor(0.5)
+                            Text(r.artist).foregroundStyle(.white.opacity(0.8)).font(.system(size: 38)).lineLimit(1).minimumScaleFactor(0.5)
                         }
                         .padding(.horizontal, 28)
-                        .frame(maxWidth: .infinity, maxHeight: geo.size.height * 0.72)
+                        .frame(maxWidth: .infinity, maxHeight: geo.size.height * 0.85)
                         .transition(.opacity)
                     } else {
                     AnimatedLyric(previous: r.previousLine, text: r.currentLine.isEmpty ? (r.title.isEmpty ? "LYRIC WAVE" : "") : r.currentLine,
